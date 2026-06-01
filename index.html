@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detector y Humanizador de IA</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@500;600;700;800&family=DM+Sans:wght@400;500;600&display=swap');
+
+    * { box-sizing: border-box; }
+    :root {
+      --bg: #0b0c10;
+      --panel: #151720;
+      --panel-2: #1d202b;
+      --border: rgba(255, 255, 255, .1);
+      --text: #f5f6fb;
+      --muted: #a5a9ba;
+      --accent: #6f63f6;
+      --green: #46d68c;
+      --red: #f0647d;
+      --yellow: #f3c767;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "DM Sans", system-ui, sans-serif;
+      padding: 24px 14px 36px;
+    }
+
+    .app {
+      width: min(800px, 100%);
+      margin: 0 auto;
+    }
+
+    header {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 22px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      color: var(--muted);
+      font-family: "Syne", sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: "Syne", sans-serif;
+      font-size: clamp(30px, 7vw, 48px);
+      letter-spacing: 0;
+      line-height: 1;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 6px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    .tab-btn,
+    .action-btn,
+    .save-btn,
+    .copy-btn,
+    .secondary-btn {
+      border: 0;
+      cursor: pointer;
+      font-family: "Syne", sans-serif;
+      font-weight: 700;
+    }
+
+    .tab-btn {
+      min-height: 44px;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .tab-btn.active {
+      background: var(--panel-2);
+      color: var(--text);
+    }
+
+    .panel,
+    .setup,
+    .notice,
+    .result,
+    .error,
+    .loading {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .setup {
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .setup-title {
+      color: var(--muted);
+      font-family: "Syne", sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+
+    .token-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+    }
+
+    input,
+    textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel-2);
+      color: var(--text);
+      font: inherit;
+      outline: none;
+    }
+
+    input:focus,
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .token-input {
+      min-width: 0;
+      padding: 11px 12px;
+    }
+
+    .save-btn {
+      border-radius: 10px;
+      padding: 0 16px;
+      background: var(--accent);
+      color: white;
+    }
+
+    .token-status {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .token-status.ok { color: var(--green); }
+
+    .panel {
+      display: none;
+      padding: 16px;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    .upload-zone {
+      display: grid;
+      place-items: center;
+      min-height: 170px;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      background: #11131a;
+      text-align: center;
+      padding: 22px;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+
+    .upload-zone:hover,
+    .upload-zone.dragover {
+      border-color: var(--accent);
+      background: #151827;
+    }
+
+    .upload-title {
+      margin: 0;
+      font-weight: 700;
+    }
+
+    .upload-meta {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .file-types {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .pill {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 4px 10px;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .divider {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 10px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 14px;
+      margin: 16px 0;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: "";
+      height: 1px;
+      background: var(--border);
+    }
+
+    textarea {
+      min-height: 170px;
+      resize: vertical;
+      padding: 14px;
+      line-height: 1.65;
+    }
+
+    .style-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .style-card {
+      display: grid;
+      gap: 4px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #11131a;
+      cursor: pointer;
+    }
+
+    .style-card.selected {
+      border-color: var(--green);
+      background: rgba(70, 214, 140, .08);
+    }
+
+    .style-card input {
+      display: none;
+    }
+
+    .style-name {
+      font-family: "Syne", sans-serif;
+      font-weight: 700;
+    }
+
+    .style-desc {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .action-btn {
+      width: 100%;
+      min-height: 56px;
+      border-radius: 12px;
+      margin-top: 16px;
+      color: white;
+      background: var(--accent);
+      font-size: 17px;
+    }
+
+    .action-btn.green {
+      background: #259b66;
+    }
+
+    .action-btn:disabled {
+      opacity: .45;
+      cursor: wait;
+    }
+
+    .loading,
+    .error,
+    .result,
+    .notice {
+      display: none;
+      margin-top: 16px;
+      padding: 16px;
+    }
+
+    .loading.visible,
+    .error.visible,
+    .result.visible,
+    .notice.visible {
+      display: block;
+    }
+
+    .error {
+      color: var(--red);
+      border-color: rgba(240, 100, 125, .32);
+      background: rgba(240, 100, 125, .08);
+    }
+
+    .notice {
+      display: block;
+      color: var(--yellow);
+      border-color: rgba(243, 199, 103, .25);
+      background: rgba(243, 199, 103, .07);
+      line-height: 1.55;
+    }
+
+    .result-title {
+      margin: 0 0 8px;
+      font-family: "Syne", sans-serif;
+      font-size: 24px;
+    }
+
+    .result-title.ai { color: var(--red); }
+    .result-title.human { color: var(--green); }
+    .result-title.mixed { color: var(--yellow); }
+
+    .bar-bg {
+      height: 10px;
+      overflow: hidden;
+      background: var(--panel-2);
+      border-radius: 999px;
+      margin: 14px 0;
+    }
+
+    .bar {
+      width: 0;
+      height: 100%;
+      background: var(--accent);
+      transition: width .5s ease;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .metric {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: var(--panel-2);
+    }
+
+    .metric strong {
+      display: block;
+      font-family: "Syne", sans-serif;
+      font-size: 20px;
+    }
+
+    .metric span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .preview,
+    .human-output {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: var(--panel-2);
+      color: var(--text);
+      line-height: 1.65;
+      white-space: pre-wrap;
+      max-height: 360px;
+      overflow: auto;
+    }
+
+    .result-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .secondary-btn,
+    .copy-btn {
+      min-height: 42px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+    }
+
+    footer {
+      margin-top: 18px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    a {
+      color: #a89fff;
+    }
+
+    @media (max-width: 620px) {
+      body { padding: 18px 10px 28px; }
+      .token-row,
+      .style-grid,
+      .metrics,
+      .result-actions {
+        grid-template-columns: 1fr;
+      }
+      .save-btn {
+        min-height: 44px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="eyebrow">IA Tools</div>
+      <h1>Detector y Humanizador</h1>
+      <p class="subtitle">Carga un documento o pega texto para analizarlo desde un servidor local.</p>
+    </header>
+
+    <nav class="tabs" aria-label="Herramientas">
+      <button class="tab-btn active" type="button" data-tab="detect">Detectar IA</button>
+      <button class="tab-btn" type="button" data-tab="humanize">Humanizar texto</button>
+    </nav>
+
+    <section class="setup">
+      <div class="setup-title">Token de Hugging Face</div>
+      <div class="token-row">
+        <input class="token-input" id="token-input" type="password" placeholder="hf_xxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off">
+        <button class="save-btn" type="button" id="save-token">Guardar</button>
+      </div>
+      <div class="token-status" id="token-status">
+        Puedes pegarlo aqui o definir HF_TOKEN en el servidor.
+      </div>
+    </section>
+
+    <section class="panel active" id="panel-detect">
+      <div class="upload-zone" id="drop-detect" tabindex="0" role="button" aria-label="Seleccionar archivo para detectar">
+        <div>
+          <p class="upload-title" id="upload-title-detect">Arrastra tu archivo aqui</p>
+          <p class="upload-meta" id="upload-meta-detect">o haz clic para seleccionarlo</p>
+          <div class="file-types">
+            <span class="pill">.txt</span>
+            <span class="pill">.pdf</span>
+            <span class="pill">.docx</span>
+          </div>
+        </div>
+      </div>
+      <input class="hidden" id="file-detect" type="file" accept=".txt,.pdf,.docx">
+
+      <div class="divider">o escribe / pega texto</div>
+      <textarea id="text-detect" placeholder="Pega aqui el texto que quieres analizar..."></textarea>
+      <button class="action-btn" id="btn-detect" type="button">Analizar texto</button>
+
+      <div class="loading" id="loading-detect">Analizando con Hugging Face...</div>
+      <div class="error" id="error-detect"></div>
+
+      <div class="result" id="result-detect">
+        <h2 class="result-title" id="detect-title"></h2>
+        <p id="detect-subtitle"></p>
+        <div class="bar-bg"><div class="bar" id="detect-bar"></div></div>
+        <div class="metrics">
+          <div class="metric"><strong id="metric-prob">0%</strong><span>Probabilidad IA</span></div>
+          <div class="metric"><strong id="metric-words">0</strong><span>Palabras</span></div>
+          <div class="metric"><strong id="metric-confidence">Baja</strong><span>Confianza</span></div>
+        </div>
+        <div class="preview" id="detect-preview"></div>
+        <div class="result-actions">
+          <button class="secondary-btn" type="button" id="btn-send-humanize">Humanizar este texto</button>
+          <button class="secondary-btn" type="button" id="btn-reset-detect">Analizar otro</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-humanize">
+      <div class="upload-zone" id="drop-humanize" tabindex="0" role="button" aria-label="Seleccionar archivo para humanizar">
+        <div>
+          <p class="upload-title" id="upload-title-humanize">Arrastra el archivo a humanizar</p>
+          <p class="upload-meta" id="upload-meta-humanize">o haz clic para seleccionarlo</p>
+          <div class="file-types">
+            <span class="pill">.txt</span>
+            <span class="pill">.pdf</span>
+            <span class="pill">.docx</span>
+          </div>
+        </div>
+      </div>
+      <input class="hidden" id="file-humanize" type="file" accept=".txt,.pdf,.docx">
+
+      <div class="divider">o pega texto</div>
+      <textarea id="text-humanize" placeholder="Pega aqui el texto que quieres humanizar..."></textarea>
+
+      <div class="style-grid">
+        <label class="style-card selected">
+          <input type="radio" name="style" value="natural" checked>
+          <span class="style-name">Natural</span>
+          <span class="style-desc">Conversacional y fluido.</span>
+        </label>
+        <label class="style-card">
+          <input type="radio" name="style" value="academico">
+          <span class="style-name">Academico</span>
+          <span class="style-desc">Formal, claro y menos robotico.</span>
+        </label>
+        <label class="style-card">
+          <input type="radio" name="style" value="simple">
+          <span class="style-name">Simple</span>
+          <span class="style-desc">Frases cortas y directas.</span>
+        </label>
+        <label class="style-card">
+          <input type="radio" name="style" value="creativo">
+          <span class="style-name">Creativo</span>
+          <span class="style-desc">Mas ritmo y personalidad.</span>
+        </label>
+      </div>
+
+      <button class="action-btn green" id="btn-humanize" type="button">Humanizar texto</button>
+
+      <div class="loading" id="loading-humanize">Reescribiendo desde el servidor...</div>
+      <div class="error" id="error-humanize"></div>
+
+      <div class="result" id="result-humanize">
+        <h2 class="result-title human">Texto humanizado</h2>
+        <div class="human-output" id="human-output"></div>
+        <div class="metrics">
+          <div class="metric"><strong id="human-original-words">0</strong><span>Original</span></div>
+          <div class="metric"><strong id="human-result-words">0</strong><span>Resultado</span></div>
+          <div class="metric"><strong id="human-style">Natural</strong><span>Estilo</span></div>
+        </div>
+        <div class="result-actions">
+          <button class="copy-btn" type="button" id="btn-copy">Copiar</button>
+          <button class="secondary-btn" type="button" id="btn-check-humanized">Verificar resultado</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="notice">
+      Ningun detector de IA es 100% preciso. Usalo como herramienta de apoyo, no como garantia definitiva.
+    </div>
+
+    <footer>
+      Ejecuta esta app con <code>python serve.py</code> y abre la URL que muestra la consola. No la abras desde WhatsApp como <code>content://...</code>.
+    </footer>
+  </main>
+
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const $ = selector => document.querySelector(selector);
+    const $$ = selector => document.querySelectorAll(selector);
+
+    const tokenInput = $('#token-input');
+    const savedToken = localStorage.getItem('hf_token') || '';
+    if (savedToken) {
+      tokenInput.value = savedToken;
+      setTokenStatus('Token guardado.', true);
+    }
+
+    $('#save-token').addEventListener('click', () => {
+      const token = tokenInput.value.trim();
+      if (!token.startsWith('hf_')) {
+        setTokenStatus('El token debe empezar con hf_.', false);
+        return;
+      }
+      localStorage.setItem('hf_token', token);
+      setTokenStatus('Token guardado correctamente.', true);
+    });
+
+    $$('.tab-btn').forEach(button => {
+      button.addEventListener('click', () => switchTab(button.dataset.tab));
+    });
+
+    $$('.style-card').forEach(card => {
+      card.addEventListener('click', () => {
+        $$('.style-card').forEach(item => item.classList.remove('selected'));
+        card.classList.add('selected');
+      });
+    });
+
+    setupFilePicker('detect');
+    setupFilePicker('humanize');
+
+    $('#btn-detect').addEventListener('click', analyzeText);
+    $('#btn-humanize').addEventListener('click', humanizeText);
+    $('#btn-reset-detect').addEventListener('click', resetDetect);
+    $('#btn-send-humanize').addEventListener('click', () => {
+      $('#text-humanize').value = $('#text-detect').value.trim();
+      switchTab('humanize');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    $('#btn-check-humanized').addEventListener('click', () => {
+      $('#text-detect').value = $('#human-output').textContent.trim();
+      switchTab('detect');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    $('#btn-copy').addEventListener('click', copyHumanizedText);
+
+    function setTokenStatus(message, ok) {
+      const status = $('#token-status');
+      status.textContent = message;
+      status.className = 'token-status' + (ok ? ' ok' : '');
+    }
+
+    function switchTab(tab) {
+      $$('.tab-btn').forEach(button => button.classList.toggle('active', button.dataset.tab === tab));
+      $$('.panel').forEach(panel => panel.classList.toggle('active', panel.id === `panel-${tab}`));
+    }
+
+    function setupFilePicker(kind) {
+      const zone = $(`#drop-${kind}`);
+      const input = $(`#file-${kind}`);
+      const target = kind === 'detect' ? $('#text-detect') : $('#text-humanize');
+
+      zone.addEventListener('click', () => input.click());
+      zone.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') input.click();
+      });
+      zone.addEventListener('dragover', event => {
+        event.preventDefault();
+        zone.classList.add('dragover');
+      });
+      zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+      zone.addEventListener('drop', event => {
+        event.preventDefault();
+        zone.classList.remove('dragover');
+        const file = event.dataTransfer.files[0];
+        if (file) loadFile(file, target, kind);
+      });
+      input.addEventListener('change', () => {
+        const file = input.files[0];
+        if (file) loadFile(file, target, kind);
+      });
+    }
+
+    async function loadFile(file, target, kind) {
+      const extension = file.name.split('.').pop().toLowerCase();
+      const errorId = kind === 'detect' ? 'error-detect' : 'error-humanize';
+      hideError(errorId);
+
+      try {
+        let text = '';
+        if (extension === 'txt') text = await file.text();
+        else if (extension === 'pdf') text = await readPdf(file);
+        else if (extension === 'docx') text = await readDocx(file);
+        else throw new Error('Formato no soportado. Usa .txt, .pdf o .docx.');
+
+        target.value = text.trim();
+        $(`#upload-title-${kind}`).textContent = file.name;
+        $(`#upload-meta-${kind}`).textContent = `${countWords(text)} palabras cargadas`;
+      } catch (err) {
+        showError(errorId, err.message);
+      }
+    }
+
+    async function readPdf(file) {
+      const buffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+      let text = '';
+
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        text += content.items.map(item => item.str).join(' ') + '\n';
+      }
+
+      return text;
+    }
+
+    async function readDocx(file) {
+      const buffer = await file.arrayBuffer();
+      const result = await mammoth.extractRawText({ arrayBuffer: buffer });
+      return result.value;
+    }
+
+    async function analyzeText() {
+      const text = $('#text-detect').value.trim();
+      const token = tokenInput.value.trim() || localStorage.getItem('hf_token') || '';
+
+      if (text.length < 100) {
+        showError('error-detect', 'El texto es muy corto. Necesitas al menos 100 caracteres.');
+        return;
+      }
+
+      setBusy('detect', true);
+      hideError('error-detect');
+      $('#result-detect').classList.remove('visible');
+
+      try {
+        const response = await fetch('/api/detect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, token })
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'No se pudo analizar el texto.');
+        renderDetection(payload.data, text, payload.fragment);
+      } catch (err) {
+        showError('error-detect', friendlyFetchError(err));
+      } finally {
+        setBusy('detect', false);
+      }
+    }
+
+    function renderDetection(data, fullText, fragment) {
+      const score = getAiScore(data);
+      const pct = Math.round(score * 100);
+      const confidence = pct > 80 || pct < 20 ? 'Alta' : pct > 60 || pct < 40 ? 'Media' : 'Baja';
+      const title = $('#detect-title');
+
+      title.className = 'result-title';
+      if (pct >= 70) {
+        title.textContent = 'Probablemente escrito por IA';
+        title.classList.add('ai');
+        $('#detect-subtitle').textContent = 'El resultado sugiere que el texto tiene patrones de generacion automatica.';
+      } else if (pct <= 30) {
+        title.textContent = 'Probablemente escrito por humano';
+        title.classList.add('human');
+        $('#detect-subtitle').textContent = 'El resultado sugiere redaccion humana.';
+      } else {
+        title.textContent = 'Resultado mixto o incierto';
+        title.classList.add('mixed');
+        $('#detect-subtitle').textContent = 'Puede ser texto mixto, editado o insuficiente para una clasificacion firme.';
+      }
+
+      $('#detect-bar').style.width = `${pct}%`;
+      $('#metric-prob').textContent = `${pct}%`;
+      $('#metric-words').textContent = countWords(fullText);
+      $('#metric-confidence').textContent = confidence;
+      $('#detect-preview').textContent = `${fragment.slice(0, 420)}${fragment.length > 420 ? '...' : ''}`;
+      $('#result-detect').classList.add('visible');
+    }
+
+    function getAiScore(data) {
+      const scores = Array.isArray(data) && Array.isArray(data[0]) ? data[0] : data;
+      if (!Array.isArray(scores)) return 0;
+
+      const aiLabels = ['chatgpt', 'ai', 'fake', 'generated', 'machine'];
+      const humanLabels = ['human', 'real', 'original'];
+      const aiItem = scores.find(item => aiLabels.some(label => String(item.label || '').toLowerCase().includes(label)));
+      if (aiItem) return Number(aiItem.score) || 0;
+
+      const humanItem = scores.find(item => humanLabels.some(label => String(item.label || '').toLowerCase().includes(label)));
+      if (humanItem) return 1 - (Number(humanItem.score) || 0);
+
+      if (scores.length === 2) {
+        const sorted = [...scores].sort((a, b) => Number(b.score) - Number(a.score));
+        return String(sorted[0].label || '').toLowerCase().includes('0')
+          ? 1 - Number(sorted[0].score || 0)
+          : Number(sorted[0].score || 0);
+      }
+
+      return 0;
+    }
+
+    async function humanizeText() {
+      const text = $('#text-humanize').value.trim();
+      const style = $('input[name="style"]:checked').value;
+
+      if (text.length < 50) {
+        showError('error-humanize', 'El texto es muy corto. Necesitas al menos 50 caracteres.');
+        return;
+      }
+
+      setBusy('humanize', true);
+      hideError('error-humanize');
+      $('#result-humanize').classList.remove('visible');
+
+      try {
+        const response = await fetch('/api/humanize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, style })
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'No se pudo humanizar el texto.');
+        renderHumanized(payload.text, text, style);
+      } catch (err) {
+        showError('error-humanize', friendlyFetchError(err));
+      } finally {
+        setBusy('humanize', false);
+      }
+    }
+
+    function renderHumanized(output, original, style) {
+      const names = {
+        natural: 'Natural',
+        academico: 'Academico',
+        simple: 'Simple',
+        creativo: 'Creativo'
+      };
+
+      $('#human-output').textContent = output;
+      $('#human-original-words').textContent = countWords(original);
+      $('#human-result-words').textContent = countWords(output);
+      $('#human-style').textContent = names[style] || 'Natural';
+      $('#result-humanize').classList.add('visible');
+    }
+
+    async function copyHumanizedText() {
+      await navigator.clipboard.writeText($('#human-output').textContent);
+      $('#btn-copy').textContent = 'Copiado';
+      setTimeout(() => { $('#btn-copy').textContent = 'Copiar'; }, 1600);
+    }
+
+    function resetDetect() {
+      $('#text-detect').value = '';
+      $('#result-detect').classList.remove('visible');
+      $('#upload-title-detect').textContent = 'Arrastra tu archivo aqui';
+      $('#upload-meta-detect').textContent = 'o haz clic para seleccionarlo';
+    }
+
+    function setBusy(kind, busy) {
+      const button = kind === 'detect' ? $('#btn-detect') : $('#btn-humanize');
+      const loading = kind === 'detect' ? $('#loading-detect') : $('#loading-humanize');
+      button.disabled = busy;
+      loading.classList.toggle('visible', busy);
+    }
+
+    function showError(id, message) {
+      const error = $(`#${id}`);
+      error.textContent = message;
+      error.classList.add('visible');
+    }
+
+    function hideError(id) {
+      $(`#${id}`).classList.remove('visible');
+    }
+
+    function friendlyFetchError(err) {
+      return err.message === 'Failed to fetch'
+        ? 'No se pudo conectar. Ejecuta la app con npm start y abre http://localhost:8000, no desde WhatsApp ni como archivo local.'
+        : err.message;
+    }
+
+    function countWords(text) {
+      return text.trim().split(/\s+/).filter(Boolean).length;
+    }
+  </script>
+</body>
+</html>
